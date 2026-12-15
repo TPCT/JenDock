@@ -137,7 +137,8 @@ class Rule:
     can demand more). ``service`` is the container permission that satisfies the action for a
     grant on exactly that service (``any_service`` means any permission on the service).
     ``scope`` is the API-token scope needed (``production_scope`` overrides it for production).
-    A ``None`` scope means a browser session only (a token can never perform the action).
+    A ``None`` scope means a browser session only (a token can never perform the action); only
+    the caller's own account (password, two-factor, sessions) is kept that way.
     """
 
     kind: RuleKind
@@ -230,19 +231,22 @@ RULES: dict[Action, Rule] = {
     Action.SECRET_WRITE: Rule(RuleKind.GLOBAL_ADMIN, _S.ADMIN),
     Action.SECRET_REVEAL: Rule(RuleKind.GLOBAL_ADMIN, _S.ADMIN),
     Action.TELEMETRY_READ: Rule(RuleKind.ANY_GRANT, _S.READ),
-    Action.TOKEN_MANAGE: Rule(RuleKind.ANY_USER, None),
-    Action.USER_MANAGE: Rule(RuleKind.GLOBAL_ADMIN, None),
-    Action.ACCESS_MANAGE: Rule(RuleKind.GLOBAL_ADMIN, None),
-    Action.INTEGRATION_MANAGE: Rule(RuleKind.GLOBAL_ADMIN, None),
-    Action.MCP_TOOLS: Rule(RuleKind.ANY_USER, None),
+    # Platform administration through an ``admin`` token (REST and MCP), so automation can do
+    # everything an administrator can do in the browser: tokens, users, access, integrations
+    # (Cloudflare, deploy keys). A token never exceeds its owner's role.
+    Action.TOKEN_MANAGE: Rule(RuleKind.ANY_USER, _S.ADMIN),
+    Action.USER_MANAGE: Rule(RuleKind.GLOBAL_ADMIN, _S.ADMIN),
+    Action.ACCESS_MANAGE: Rule(RuleKind.GLOBAL_ADMIN, _S.ADMIN),
+    Action.INTEGRATION_MANAGE: Rule(RuleKind.GLOBAL_ADMIN, _S.ADMIN),
+    Action.MCP_TOOLS: Rule(RuleKind.ANY_USER, _S.READ),
     Action.NOTIFICATION_POLICY: Rule(RuleKind.ANY_USER, _S.READ),
     Action.NOTIFICATION_MANAGE: Rule(RuleKind.GLOBAL_ADMIN, _S.ADMIN),
     Action.INGRESS_READINESS: Rule(RuleKind.ANY_USER, _S.READ),
     # The caller's own account (profile, sessions, two-factor, security log): sessions only.
     Action.ACCOUNT_MANAGE: Rule(RuleKind.ANY_USER, None),
-    # The audit log: sessions only. Owners and admins see everything, a member only their own
+    # The audit log (``admin`` token). Owners and admins see everything, a member only their own
     # activity on what they can still see (the scope is applied by ``authz.audit_scope``).
-    Action.AUDIT_READ: Rule(RuleKind.ANY_USER, None),
+    Action.AUDIT_READ: Rule(RuleKind.ANY_USER, _S.ADMIN),
     # The home dashboard: every card is filtered to what the caller may see.
     Action.DASHBOARD_READ: Rule(RuleKind.ANY_USER, _S.READ),
 }

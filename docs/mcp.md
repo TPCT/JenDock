@@ -37,12 +37,15 @@ removes the route.
 | `read` (containers) | `list_containers`, `get_container`, `container_stats`, `host_telemetry`, `list_container_env_names` (names and flags only, never a value) |
 | `read` (databases) | `list_database_connections`, `get_database_connection` (never a password), `list_database_schemas`, `list_database_tables`, `get_database_table`, and `read_table_rows` (opaque `next_cursor`) / `run_readonly_query`, which need `read` on development but `admin` on production exactly as in REST. Connection create, change, delete and test are operator-only and not available over MCP |
 | `containers` | `tail_container_logs` (bounded tail, masked; reading logs needs this scope in REST too), `preview_container_action` then `confirm_container_action` (start/stop/restart with the worker's single-use confirmation), `update_container_limits`. Deliberately not available over MCP: terminal, live log follow, env reveal, env edit and the container file browser (agents must not read or change secrets or open a shell) |
+| `admin` (administration) | `create_project`, `update_project`, `update_environment`, `set_secret` / `delete_secret` (write-only; the value is never returned or audited), `get_cloudflare`, `set_cloudflare_token` (write-only), `clear_cloudflare_token`, `test_cloudflare`, `update_ingress_settings`, `get_github_integration`, `create_deploy_key` (returns the public key), `list_users`, `create_user`, `update_user`, `reset_user_password`, `get_project_access`, `set_access_grant`, `remove_access_grant`, `list_tokens`, `create_token` (only scopes the calling token holds), `revoke_token`. Owners and admins only, exactly like the REST routes |
+| `read` (ingress) | `ingress_readiness` (why domains cannot be applied yet, if they cannot) |
 | `deploy` | `preview_redeploy` (images that would be deployed, images running now, whether a deployment is in progress), `redeploy` (same `deployment_id`; refused while a deployment of the environment is in progress). There is no rollback tool because the REST API has no rollback endpoint (failed deployments roll back automatically) |
 
 A manual run is two steps: `preview_commit` shows the branch head (sha, message, author, date) and
 `trigger_run` must be given exactly that `commit_sha`; it fails with `conflict` when the branch
-moved in between. There is no tool to reveal, set or delete a secret, and step logs are the
-already-masked ones. Failed calls return `isError` results `{"error": {"code", "message",
+moved in between. There is no tool to reveal a secret (set and delete need `admin`), and step logs are
+the already-masked ones. Only the caller's own password, two-factor and sessions remain
+browser-only. Failed calls return `isError` results `{"error": {"code", "message",
 "diagnostics"?}}` using the REST error codes.
 
 Adding an area is one module in `backend/mcp/tools/` that defines `TOOLS` (a tuple of `Tool`
@@ -59,7 +62,7 @@ services themselves (`run.create`, `run.cancel`, pipeline saves) with the same t
 
 ## Using it
 
-1. In the UI (session only; a token can never manage tokens) create a token under API tokens,
+1. In the UI (or with an `admin` token through `POST /api/tokens` / `create_token`) create a token,
    with the smallest set of scopes the agent needs (for example `read` + `run`), and copy the
    `jdt_...` value, which is shown once. Revoke it there when the agent is done.
 2. Point the client at `https://<host>/mcp` with the header `Authorization: Bearer <token>`:

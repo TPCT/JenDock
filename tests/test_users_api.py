@@ -74,14 +74,17 @@ def test_members_and_anonymous_cannot_manage_users(container: AppContainer, owne
     assert _status(make_client(container).get("/api/users")) == 401
 
 
-def test_a_token_cannot_manage_users_even_for_an_owner(
+def test_only_an_admin_token_of_an_owner_manages_users(
     container: AppContainer, owner: Session
 ) -> None:
-    created = container.token_service().create("t", [TokenScope.ADMIN], owner.user_id, None, SYSTEM)
-    response = TestClient(owner.client.app, base_url=ORIGIN).get(
-        "/api/users", headers={"Authorization": f"Bearer {created.value}"}
-    )
-    assert response.status_code == 403
+    bare = TestClient(owner.client.app, base_url=ORIGIN)
+    for scopes, expected in (
+        ([TokenScope.READ, TokenScope.DEPLOY], 403),
+        ([TokenScope.ADMIN], 200),
+    ):
+        created = container.token_service().create("t", scopes, owner.user_id, None, SYSTEM)
+        response = bare.get("/api/users", headers={"Authorization": f"Bearer {created.value}"})
+        assert response.status_code == expected
 
 
 def test_forced_password_change_flow(container: AppContainer, owner: Session) -> None:

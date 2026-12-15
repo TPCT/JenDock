@@ -1,6 +1,6 @@
 """Members: create, list, edit, disable, delete and reset the password of users.
 
-Owners and admins only, browser sessions only (a token never manages users). Admins cannot
+Owners and admins only: a browser session or an ``admin`` API token of one. Admins cannot
 create, change, disable, delete or reset owners; nobody changes their own role or disables or
 deletes themselves; the last owner is protected. Every change is audited.
 """

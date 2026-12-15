@@ -123,10 +123,11 @@ def test_member_filters_cannot_widen_the_scope(world: World, events: dict[str, i
     assert {target for _action, target in system} <= {str(world["viewer"].user_id)}
 
 
-def test_tokens_cannot_read_the_audit_log(world: World) -> None:
-    created = world.owner.post("/api/tokens", {"name": "t", "scopes": ["admin"]}).json()
-    bearer = {"Authorization": f"Bearer {created['token']}"}
-    assert world.owner.client.get("/api/audit", headers=bearer).status_code in {401, 403}
+def test_only_admin_tokens_read_the_audit_log(world: World) -> None:
+    for scopes, expected in ((["read"], 403), (["admin"], 200)):
+        created = world.owner.post("/api/tokens", {"name": "t", "scopes": scopes}).json()
+        bearer = {"Authorization": f"Bearer {created['token']}"}
+        assert world.owner.client.get("/api/audit", headers=bearer).status_code == expected
 
 
 # --- dashboard -------------------------------------------------------------------------------

@@ -52,17 +52,24 @@ def _actions(body: dict[str, Any]) -> list[str]:
     return [item["action"] for item in body["items"]]
 
 
-def test_requires_a_browser_session(client: TestClient, csrf: str) -> None:
+def test_requires_a_session_or_an_admin_token(client: TestClient, csrf: str) -> None:
     anonymous = TestClient(client.app, base_url=str(client.base_url))
     assert anonymous.get("/api/audit").status_code == 401
     assert anonymous.get("/api/audit/export.csv").status_code == 401
-    token = client.post(
-        "/api/tokens",
-        json={"name": "all", "scopes": ["admin"]},
-        headers=mutation_headers(client, csrf),
-    ).json()["token"]
-    bearer = anonymous.get("/api/audit", headers={"Authorization": f"Bearer {token}"})
-    assert bearer.status_code == 403
+
+    def token(scopes: list[str]) -> str:
+        return str(
+            client.post(
+                "/api/tokens",
+                json={"name": "t", "scopes": scopes},
+                headers=mutation_headers(client, csrf),
+            ).json()["token"]
+        )
+
+    admin = anonymous.get("/api/audit", headers={"Authorization": f"Bearer {token(['admin'])}"})
+    assert admin.status_code == 200
+    read = anonymous.get("/api/audit", headers={"Authorization": f"Bearer {token(['read'])}"})
+    assert read.status_code == 403
 
 
 def test_newest_first_with_descriptions_and_actor_names(

@@ -78,18 +78,20 @@ def test_admin_scope_implies_others(client: TestClient, csrf: str) -> None:
     assert bare.get(path, headers=_bearer(value)).status_code == WORKER_DOWN
 
 
-def test_token_cannot_manage_tokens(client: TestClient, csrf: str) -> None:
-    value = _create(client, csrf, ["admin", "read"])["token"]
+def test_admin_token_manages_tokens_but_a_narrow_one_cannot(client: TestClient, csrf: str) -> None:
     bare = TestClient(client.app, base_url=str(client.base_url))
-    headers = _bearer(value)
-    assert bare.get("/api/tokens", headers=headers).status_code == 403
+    narrow = _bearer(_create(client, csrf, ["read", "run"])["token"])
+    assert bare.get("/api/tokens", headers=narrow).status_code == 403
     assert (
-        bare.post(
-            "/api/tokens", json={"name": "x", "scopes": ["read"]}, headers=headers
-        ).status_code
+        bare.post("/api/tokens", json={"name": "x", "scopes": ["read"]}, headers=narrow).status_code
         == 403
     )
-    assert bare.delete("/api/tokens/1", headers=headers).status_code == 403
+    admin = _bearer(_create(client, csrf, ["admin"])["token"])
+    assert bare.get("/api/tokens", headers=admin).status_code == 200
+    made = bare.post("/api/tokens", json={"name": "x", "scopes": ["read"]}, headers=admin)
+    assert made.status_code == 201
+    revoked = bare.delete(f"/api/tokens/{made.json()['info']['id']}", headers=admin)
+    assert revoked.status_code == 200
 
 
 def test_bearer_requires_no_csrf_but_never_falls_back_to_cookie(
