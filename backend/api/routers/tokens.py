@@ -1,4 +1,8 @@
-"""API token management. Browser sessions only: a token can never manage tokens."""
+"""API token management: a browser session, or an ``admin`` token of the same user.
+
+A token can only create tokens with scopes it holds that expire no later than itself, so it can
+neither widen nor outlive its own access (``TokenService.create``).
+"""
 
 from __future__ import annotations
 
@@ -6,7 +10,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from backend.api.deps import Container, Target, require, session_context
+from backend.api.deps import Container, Target, require
 from backend.api.paging import Paging
 from backend.api.principal import Principal
 from backend.api.schemas.tokens import (
@@ -40,9 +44,13 @@ def create_token(
     body: CreateTokenRequest, principal: SessionPrincipal, container: Container
 ) -> CreatedTokenResponse:
     """Create a token; its value is in this response only."""
-    session = session_context(principal)
     created = container.token_service().create(
-        body.name, body.scopes, session.user_id, body.expires_at, principal.actor
+        body.name,
+        body.scopes,
+        principal.user_id,
+        body.expires_at,
+        principal.actor,
+        issued_by_token=principal.token.id if principal.token else None,
     )
     return CreatedTokenResponse.from_created(created)
 

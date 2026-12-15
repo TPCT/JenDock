@@ -142,10 +142,14 @@ def test_duplicate_names_are_refused() -> None:
         registry.add(first)
 
 
-def test_there_is_no_tool_that_reveals_or_writes_secrets() -> None:
+def test_secrets_are_write_only_and_never_audited_in_clear() -> None:
     for tool in REGISTRY.all():
         assert "reveal" not in tool.name
-        assert not tool.name.startswith(("set_secret", "delete_secret"))
+    for name, field in (("set_secret", "value"), ("set_cloudflare_token", "token")):
+        found = REGISTRY.get(name)
+        assert found is not None
+        assert found.scope is TokenScope.ADMIN
+        assert field in found.redact
 
 
 def test_deployment_tools_mirror_the_rest_scopes() -> None:

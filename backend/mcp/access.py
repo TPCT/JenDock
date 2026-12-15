@@ -107,6 +107,32 @@ TOOL_ACCESS: dict[str, ToolAccess] = {
     "run_readonly_query": ToolAccess(A.DATABASE_DATA),
     "list_backups": ToolAccess(A.BACKUP_READ),
     "run_backup": ToolAccess(A.BACKUP_RUN),
+    # administration (``admin`` token)
+    "create_project": ToolAccess(A.PROJECT_CREATE, At.NOTHING),
+    "update_project": ToolAccess(A.PROJECT_UPDATE, At.PROJECT),
+    "update_environment": ToolAccess(A.ENVIRONMENT_UPDATE),
+    "set_secret": ToolAccess(A.SECRET_WRITE),
+    "delete_secret": ToolAccess(A.SECRET_WRITE),
+    "get_cloudflare": ToolAccess(A.INTEGRATION_MANAGE, At.NOTHING),
+    "set_cloudflare_token": ToolAccess(A.INTEGRATION_MANAGE, At.NOTHING),
+    "clear_cloudflare_token": ToolAccess(A.INTEGRATION_MANAGE, At.NOTHING),
+    "test_cloudflare": ToolAccess(A.INTEGRATION_MANAGE, At.NOTHING),
+    "update_ingress_settings": ToolAccess(A.INTEGRATION_MANAGE, At.NOTHING),
+    "ingress_readiness": ToolAccess(
+        A.DOMAIN_READ, At.ENVIRONMENT_OPTIONAL, without=A.INGRESS_READINESS
+    ),
+    "get_github_integration": ToolAccess(A.INTEGRATION_MANAGE, At.NOTHING),
+    "create_deploy_key": ToolAccess(A.INTEGRATION_MANAGE, At.NOTHING),
+    "list_users": ToolAccess(A.USER_MANAGE, At.NOTHING),
+    "create_user": ToolAccess(A.USER_MANAGE, At.NOTHING),
+    "update_user": ToolAccess(A.USER_MANAGE, At.NOTHING),
+    "reset_user_password": ToolAccess(A.USER_MANAGE, At.NOTHING),
+    "get_project_access": ToolAccess(A.ACCESS_MANAGE, At.PROJECT),
+    "set_access_grant": ToolAccess(A.ACCESS_MANAGE, At.PROJECT),
+    "remove_access_grant": ToolAccess(A.ACCESS_MANAGE, At.PROJECT),
+    "list_tokens": ToolAccess(A.TOKEN_MANAGE, At.NOTHING),
+    "create_token": ToolAccess(A.TOKEN_MANAGE, At.NOTHING),
+    "revoke_token": ToolAccess(A.TOKEN_MANAGE, At.NOTHING),
 }
 
 

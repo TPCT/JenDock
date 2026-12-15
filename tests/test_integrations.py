@@ -305,19 +305,25 @@ def test_settings_are_stored_validated_audited_and_override_the_environment(
         assert "ops@example.com" not in everything_stored(engine)
 
 
-def test_integrations_are_for_browser_sessions_and_need_csrf(
+def test_integrations_need_an_admin_token_or_a_session_with_csrf(
     world: World, container_token: str
 ) -> None:
     bearer = {"Authorization": f"Bearer {container_token}"}
+    read_only = world.client.post(
+        "/api/tokens",
+        json={"name": "reader", "scopes": ["read"]},
+        headers=mutation_headers(world.client, world.csrf),
+    ).json()["token"]
+    reader = {"Authorization": f"Bearer {read_only}"}
     bare = TestClient(world.client.app, base_url=str(world.client.base_url))
     for method, url in [
         ("GET", "/api/integrations/cloudflare"),
         ("GET", "/api/integrations/github"),
-        ("POST", "/api/integrations/cloudflare/test"),
-        ("GET", "/api/mcp/tools"),
     ]:
-        assert bare.request(method, url, headers=bearer).status_code == 403, url
+        assert bare.request(method, url, headers=bearer).status_code == 200, url
+        assert bare.request(method, url, headers=reader).status_code == 403, url
         assert bare.request(method, url).status_code == 401, url
+    assert bare.post("/api/integrations/cloudflare/test", headers=reader).status_code == 403
     no_csrf = world.client.put(
         "/api/integrations/cloudflare/token",
         json={"token": TOKEN},

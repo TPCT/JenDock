@@ -275,16 +275,18 @@ export function AgentsPage() {
         <h3 className={styles.h}>What agents can never do</h3>
         <ul className={styles.limits} aria-label="Limits of agent access">
           <li>
-            <strong>No secrets.</strong> An agent can see the <em>names</em> of an
-            environment&apos;s secrets, never their values, and cannot create or change them.
+            <strong>No secret values.</strong> An agent can see the <em>names</em> of an
+            environment&apos;s secrets, never their values. Only a token with the <code>admin</code>{" "}
+            scope can create, change or delete a secret, and it cannot read one back.
           </li>
           <li>
             <strong>No terminal.</strong> There is no tool that opens a shell in a container or runs
             a command on the server, whatever permissions the token has.
           </li>
           <li>
-            <strong>No token management.</strong> Only you, signed in with the browser, can create
-            or revoke tokens.
+            <strong>No escalation.</strong> Only a token with the <code>admin</code> scope can
+            manage tokens, and it can only issue tokens with scopes it holds that expire no later
+            than itself. Your password, two-factor and sessions are never available to a token.
           </li>
           <li>
             <strong>Two steps for anything that changes something.</strong> Starting a run, a

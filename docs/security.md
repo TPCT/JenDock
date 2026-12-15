@@ -111,7 +111,8 @@ given password and also ends all sessions of that user. Both commands are audite
   caller at every heartbeat, so revoking a grant or disabling a user ends them.
 - **Tokens never exceed their user**: a request authenticated by a token is allowed only when the
   token's scopes allow it *and* its owner may do it (role and grants are read at every request).
-  Managing users, access and tokens is browser-session only.
+  Managing users, access, tokens and integrations needs a session or an `admin` token; only the
+  caller's own account (password, two-factor, sessions) stays browser-session only.
 - `GET /api/auth/session` returns the role and an effective-permission summary the UI uses to
   hide or disable what the user cannot do (the API stays the authority); see
   `docs/api-contract.md` ("Access control").
@@ -123,11 +124,14 @@ given password and also ends all sessions of that user. Both commands are audite
 
 - `Authorization: Bearer jdt_...`; no cookie, no CSRF. A request with an `Authorization` header
   never falls back to a session cookie.
-- Created only by a logged-in browser session (`POST /api/tokens`, also `GET /api/tokens`,
-  `DELETE /api/tokens/{id}`); a token can never manage tokens. The value is returned exactly
-  once; only its SHA-256 and an 8-character display prefix are stored.
+- Created by a logged-in browser session or by an `admin` token of the same user
+  (`POST /api/tokens`, also `GET /api/tokens`, `DELETE /api/tokens/{id}`, and the MCP tools
+  `create_token`, `list_tokens`, `revoke_token`). A token can only grant scopes it holds itself,
+  and when it expires the new token must expire no later, so it can neither widen nor outlive its
+  own access. The value is returned exactly once; only its SHA-256 and
+  an 8-character display prefix are stored.
 - Scopes: `read`, `run`, `deploy`, `containers`, `terminal`, `pipelines`, `admin` (`admin`
-  implies every other scope except token management, which is session-only). Secrets: list needs
+  implies every other scope). Secrets: list needs
   `read`; set, delete and reveal need `admin`. Sessions hold all scopes.
 - A token acts as its owner: the effective permission is the **intersection** of its scopes and
   the owner's role and grants (see "Users, roles and access control"); tokens of a disabled or

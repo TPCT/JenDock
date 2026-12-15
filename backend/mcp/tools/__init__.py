@@ -6,6 +6,7 @@ from types import ModuleType
 
 from backend.mcp.registry import ToolRegistry, registry_from_modules
 from backend.mcp.tools import (
+    admin,
     containers,
     databases,
     deploy,
@@ -19,7 +20,17 @@ from backend.mcp.tools import (
 
 def tool_modules() -> tuple[ModuleType, ...]:
     """Every tool module; containers, databases and domains join here when those tasks merge."""
-    return (projects, runs, pipelines, domains, deploy, environments, containers, databases)
+    return (
+        projects,
+        runs,
+        pipelines,
+        domains,
+        deploy,
+        environments,
+        containers,
+        databases,
+        admin,
+    )
 
 
 def default_registry() -> ToolRegistry:

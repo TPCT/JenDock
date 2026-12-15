@@ -12,7 +12,7 @@ from backend.domain.actor import Actor
 from backend.domain.audit import AuditEntry, AuditTarget
 from backend.domain.clock import Clock, utcnow
 from backend.domain.enums import TokenScope
-from backend.domain.errors import NotFoundError, ValidationError
+from backend.domain.errors import NotFoundError, PermissionDeniedError, ValidationError
 from backend.domain.paging import Page, PageQuery
 from backend.domain.values import validate_display_name
 from backend.repositories.database import UnitOfWork
@@ -68,15 +68,22 @@ class TokenService:
         self._uow = uow
         self._clock = clock
 
-    def create(
+    def create(  # noqa: PLR0913 - issued_by_token is keyword-only
         self,
         name: str,
         scopes: Sequence[TokenScope],
         created_by: int,
         expires_at: datetime | None,
         actor: Actor,
+        *,
+        issued_by_token: int | None = None,
     ) -> CreatedToken:
-        """Create a token owned by user ``created_by``; only its hash is stored."""
+        """Create a token owned by user ``created_by``; only its hash is stored.
+
+        ``issued_by_token`` is the id of the API token making the request (``None`` for a browser
+        session). A token can only issue tokens that are no stronger and live no longer than it:
+        their scopes must be ones it holds, and they must expire no later than it does.
+        """
         display_name = validate_display_name(name)
         unique_scopes = sorted(set(scopes), key=lambda scope: scope.value)
         if not unique_scopes:
@@ -86,6 +93,8 @@ class TokenService:
             raise ValidationError("expires_at must be in the future")
         value = TOKEN_PREFIX + secrets.token_urlsafe(TOKEN_BYTES)
         with self._uow:
+            if issued_by_token is not None:
+                self._check_issuer(issued_by_token, unique_scopes, expires_at)
             row = ApiToken(
                 name=display_name,
                 token_prefix=value[:DISPLAY_PREFIX_LENGTH],
@@ -138,6 +147,27 @@ class TokenService:
                 row.revoked_at = self._clock()
                 self._audit(actor, "token.revoke", row, {"name": row.name})
             return _info(row)
+
+    def _check_issuer(
+        self, issuer_id: int, scopes: Sequence[TokenScope], expires_at: datetime | None
+    ) -> None:
+        issuer = self._uow.tokens.get(issuer_id)
+        if issuer is None or issuer.revoked_at is not None:
+            raise PermissionDeniedError("the requesting token is no longer valid")
+        held = {TokenScope(scope) for scope in issuer.scopes}
+        if TokenScope.ADMIN not in held:
+            missing = [scope.value for scope in scopes if scope not in held]
+            if missing:
+                raise PermissionDeniedError(
+                    f"a token cannot grant scopes it lacks: {', '.join(missing)}"
+                )
+        if issuer.expires_at is None:
+            return
+        if expires_at is None or expires_at > issuer.expires_at:
+            raise ValidationError(
+                "a token can only issue tokens that expire no later than itself "
+                f"(expires_at <= {issuer.expires_at.isoformat()})"
+            )
 
     def authenticate(self, value: str) -> AuthenticatedToken | None:
         """Return the identity for a bearer token, or ``None`` if invalid, revoked or expired.

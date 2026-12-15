@@ -80,8 +80,9 @@ describe("Connect an AI agent", () => {
   it("states the deliberate limits in plain words", async () => {
     renderApp("/settings/agents");
     const limits = await screen.findByRole("list", { name: "Limits of agent access" });
-    expect(within(limits).getByText("No secrets.")).toBeInTheDocument();
+    expect(within(limits).getByText("No secret values.")).toBeInTheDocument();
     expect(within(limits).getByText("No terminal.")).toBeInTheDocument();
+    expect(within(limits).getByText("No escalation.")).toBeInTheDocument();
   });
 });
 

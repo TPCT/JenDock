@@ -128,12 +128,13 @@ SERVICE_PERMISSION: dict[Action, ContainerPermission] = {
     Action.CONTAINER_ACTION: ContainerPermission.ACTIONS,
 }
 SESSION_ONLY = {
+    Action.ACCOUNT_MANAGE,
+}
+ADMIN_TOKEN_ACTIONS = {
     Action.TOKEN_MANAGE,
     Action.USER_MANAGE,
     Action.ACCESS_MANAGE,
     Action.INTEGRATION_MANAGE,
-    Action.MCP_TOOLS,
-    Action.ACCOUNT_MANAGE,
     Action.AUDIT_READ,
 }
 
@@ -336,6 +337,14 @@ def test_session_only_actions_reject_tokens_even_with_admin_scope(action: Action
     with pytest.raises(PermissionDeniedError, match="browser session"):
         policy.authorize(token, action, GLOBAL)
     assert allowed(Who(GlobalRole.OWNER), action, GLOBAL)
+
+
+@pytest.mark.parametrize("action", sorted(ADMIN_TOKEN_ACTIONS, key=str))
+def test_administration_works_with_an_admin_token_only(action: Action) -> None:
+    assert allowed(Who(GlobalRole.OWNER, scopes=frozenset({TokenScope.ADMIN})), action, GLOBAL)
+    narrow = Who(GlobalRole.OWNER, scopes=frozenset(set(TokenScope) - {TokenScope.ADMIN}))
+    with pytest.raises(PermissionDeniedError, match="missing scope: admin"):
+        policy.authorize(narrow, action, GLOBAL)
 
 
 def test_missing_scope_is_reported_before_visibility() -> None:

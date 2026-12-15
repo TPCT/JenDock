@@ -147,8 +147,8 @@ sessions, audited as `user.password_change` (never with a password).
   without a `maintainer` grant on that production environment.
 - Tokens: the permission of a request is the **intersection** of the token scopes and what the
   token's owner may do (role and grants, evaluated at every request). A token never exceeds its
-  user; a disabled or deleted user's tokens stop working. Managing users, access and tokens is
-  browser-session only.
+  user; a disabled or deleted user's tokens stop working. Managing users, access, tokens and
+  integrations needs a session or an `admin` token; only the caller's own account is session-only.
 
 ### Enforcement
 
@@ -170,7 +170,7 @@ Actions: `project.list`, `project.read`, `project.create`, `project.update`,
 `certificate.list`, `secret.list`, `secret.write`, `secret.reveal`, `telemetry.read`,
 `token.manage`, `user.manage`, `access.manage`.
 
-### Users: `/api/users` (owners and admins, session only)
+### Users: `/api/users` (owners and admins; session or `admin` token)
 
 ```json
 UserSummary: {"id": 3, "username": "maria", "display_name": "Maria Lopez", "email": null,
@@ -196,7 +196,7 @@ UserSummary: {"id": 3, "username": "maria", "display_name": "Maria Lopez", "emai
   `change-password`. Audited `user.password_reset` (without the password).
 - `GET /api/users/{id}/access`: `Grant[]` of the user across projects.
 
-### Project access: `/api/projects/{slug}/access` (owners and admins, session only)
+### Project access: `/api/projects/{slug}/access` (owners and admins; session or `admin` token)
 
 ```json
 Grant: {"id": 7, "user_id": 3, "username": "maria", "display_name": "Maria Lopez",
@@ -1166,8 +1166,8 @@ signing secret is configured, `X-Jendock-Signature: sha256=<hex>`, the HMAC-SHA2
 ## Integrations
 
 Settings > Integrations and the Domains page's readiness check. Every endpoint below except
-`GET /api/ingress/readiness` is for **browser sessions only** (a bearer token gets 403) and every
-mutation needs the CSRF header. Nothing here can return a credential: the Cloudflare token is
+`GET /api/ingress/readiness` is for owners and admins with a **browser session or an `admin`
+token** (another token gets 403); a session's mutations need the CSRF header. Nothing here can return a credential: the Cloudflare token is
 write-only and lives encrypted in the worker's platform secret store (table `platform_secrets`,
 decrypted only by the worker); private deploy keys never leave the worker. Mutations are
 audited without values (`integration.credential_set`, `integration.credential_clear`,
@@ -1261,7 +1261,7 @@ Integrations while a blocking reason exists.
 
 ### `GET /api/mcp/tools?scopes=read,run`
 
-Browser sessions only. The tools a token holding exactly those scopes would see (`admin` implies
+Any signed-in user (a token needs `read`). The tools a token holding exactly those scopes would see (`admin` implies
 all), derived from the MCP tool registry so the settings page can never drift from the server.
 Unknown scope names give 422; no scopes give an empty list. 200:
 
@@ -1327,7 +1327,8 @@ paging shape as the audit log below.
 
 ## Audit log
 
-Policy action `audit.read`: any user, browser session only (a token gets 403). **Owners and
+Policy action `audit.read`: any user, with a browser session or an `admin` token (another token
+gets 403). **Owners and
 admins** read every event. A **member** reads only their own activity (what they did and what was
 done to their account), and of that only what is not about a project, or is about a project they
 hold a grant on (`authz.audit_filter`); the request's own filters can only narrow this further.

@@ -1,8 +1,8 @@
 """Settings -> Integrations: Cloudflare, ingress readiness, GitHub webhook and deploy keys.
 
-Everything that changes state is for browser sessions (an administrator signed in; CSRF applies)
-and is audited. Credentials are write-only: the Cloudflare token goes to the worker and never
-comes back, and only the public half of a deploy key is ever returned.
+Everything that changes state is for administrators: a browser session (CSRF applies) or an
+``admin`` API token. All of it is audited. Credentials are write-only: the Cloudflare token goes
+to the worker and never comes back, and only the public half of a deploy key is ever returned.
 """
 
 from __future__ import annotations
@@ -28,20 +28,20 @@ from backend.domain.access import Action, Resource
 from backend.domain.enums import EnvironmentName
 
 router = APIRouter(tags=["integrations"])
-SessionPrincipal = Annotated[Principal, Depends(require(Action.INTEGRATION_MANAGE, Target.NONE))]
+AdminPrincipal = Annotated[Principal, Depends(require(Action.INTEGRATION_MANAGE, Target.NONE))]
 Reader = Annotated[Principal, Depends(require(Action.INGRESS_READINESS, Target.NONE))]
 BASE = "/api/integrations"
 
 
 @router.get(BASE + "/cloudflare")
-def get_cloudflare(_principal: SessionPrincipal, container: Container) -> CloudflareResponse:
+def get_cloudflare(_principal: AdminPrincipal, container: Container) -> CloudflareResponse:
     """Token presence, stored settings and why ingress cannot work yet (if it cannot)."""
     return CloudflareResponse.from_overview(container.integrations_service().cloudflare())
 
 
 @router.put(BASE + "/cloudflare/token")
 def put_cloudflare_token(
-    body: SetCloudflareTokenRequest, principal: SessionPrincipal, container: Container
+    body: SetCloudflareTokenRequest, principal: AdminPrincipal, container: Container
 ) -> CloudflareResponse:
     """Store the platform Cloudflare token (write-only; encrypted by the worker)."""
     service = container.integrations_service()
@@ -50,9 +50,7 @@ def put_cloudflare_token(
 
 
 @router.delete(BASE + "/cloudflare/token")
-def delete_cloudflare_token(
-    principal: SessionPrincipal, container: Container
-) -> CloudflareResponse:
+def delete_cloudflare_token(principal: AdminPrincipal, container: Container) -> CloudflareResponse:
     """Forget the stored token."""
     service = container.integrations_service()
     service.clear_token(principal.actor)
@@ -60,7 +58,7 @@ def delete_cloudflare_token(
 
 
 @router.post(BASE + "/cloudflare/test")
-def test_cloudflare(principal: SessionPrincipal, container: Container) -> CloudflareTestResponse:
+def test_cloudflare(principal: AdminPrincipal, container: Container) -> CloudflareTestResponse:
     """Verify the token with Cloudflare and list the zone names it can see."""
     result = container.integrations_service().test(principal.actor)
     return CloudflareTestResponse.from_test(result)
@@ -68,7 +66,7 @@ def test_cloudflare(principal: SessionPrincipal, container: Container) -> Cloudf
 
 @router.put(BASE + "/cloudflare/settings")
 def put_ingress_settings(
-    body: IngressSettingsRequest, principal: SessionPrincipal, container: Container
+    body: IngressSettingsRequest, principal: AdminPrincipal, container: Container
 ) -> IngressValuesResponse:
     """Change the ACME email, public addresses or challenge; ``null`` restores the default."""
     values = container.integrations_service().update_settings(body.to_patch(), principal.actor)
@@ -76,7 +74,7 @@ def put_ingress_settings(
 
 
 @router.get(BASE + "/github")
-def get_github(principal: SessionPrincipal, container: Container) -> GithubIntegrationResponse:
+def get_github(principal: AdminPrincipal, container: Container) -> GithubIntegrationResponse:
     """Webhook URL and delivery summary, and every project's deploy key (public half)."""
     overview = container.integrations_service().github(
         container.settings.public_origin, principal.actor
@@ -86,7 +84,7 @@ def get_github(principal: SessionPrincipal, container: Container) -> GithubInteg
 
 @router.post(BASE + "/github/projects/{slug}/deploy-key", status_code=201)
 def create_deploy_key(
-    slug: str, principal: SessionPrincipal, container: Container
+    slug: str, principal: AdminPrincipal, container: Container
 ) -> DeployKeyCreatedResponse:
     """Create a project's deploy key in the worker (409 when it exists); public key returned."""
     public = container.integrations_service().create_deploy_key(slug, principal.actor)
