@@ -47,7 +47,7 @@ from backend.api.schemas.users import (
     UserSummary,
 )
 from backend.domain.enums import TokenScope
-from backend.domain.errors import PermissionDeniedError, ValidationError
+from backend.domain.errors import ValidationError
 from backend.domain.paging import PageQuery
 from backend.mcp import schema
 from backend.mcp.registry import Args, JsonSchema, Tool, ToolContext
@@ -286,11 +286,14 @@ def list_tokens(ctx: ToolContext, args: Args) -> object:
 
 def create_token(ctx: ToolContext, args: Args) -> object:
     body = _body(CreateTokenRequest, args.values)
-    missing = [scope.value for scope in body.scopes if not ctx.principal.has_scope(scope)]
-    if missing:
-        raise PermissionDeniedError(f"a token cannot grant scopes it lacks: {', '.join(missing)}")
+    token = ctx.principal.token
     created = ctx.container.token_service().create(
-        body.name, body.scopes, ctx.principal.user_id, body.expires_at, ctx.actor
+        body.name,
+        body.scopes,
+        ctx.principal.user_id,
+        body.expires_at,
+        ctx.actor,
+        issued_by_token=token.id if token else None,
     )
     return _dump(CreatedTokenResponse.from_created(created))
 
@@ -535,8 +538,8 @@ TOOLS = (
     ),
     _write(
         "create_token",
-        "Create an API token for the calling user; only scopes this token holds can be granted. "
-        "The value is returned once.",
+        "Create an API token for the calling user. Only scopes this token holds can be granted, "
+        "and if this token expires the new one must expire no later. The value is returned once.",
         {
             "name": _STR,
             "scopes": _SCOPES,

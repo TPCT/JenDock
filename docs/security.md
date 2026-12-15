@@ -127,7 +127,8 @@ given password and also ends all sessions of that user. Both commands are audite
 - Created by a logged-in browser session or by an `admin` token of the same user
   (`POST /api/tokens`, also `GET /api/tokens`, `DELETE /api/tokens/{id}`, and the MCP tools
   `create_token`, `list_tokens`, `revoke_token`). A token can only grant scopes it holds itself,
-  so it can never widen its own access. The value is returned exactly once; only its SHA-256 and
+  and when it expires the new token must expire no later, so it can neither widen nor outlive its
+  own access. The value is returned exactly once; only its SHA-256 and
   an 8-character display prefix are stored.
 - Scopes: `read`, `run`, `deploy`, `containers`, `terminal`, `pipelines`, `admin` (`admin`
   implies every other scope). Secrets: list needs

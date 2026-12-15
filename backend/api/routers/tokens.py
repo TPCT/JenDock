@@ -1,6 +1,7 @@
 """API token management: a browser session, or an ``admin`` token of the same user.
 
-A token can only create tokens whose scopes it holds itself, so it cannot widen its own access.
+A token can only create tokens with scopes it holds that expire no later than itself, so it can
+neither widen nor outlive its own access (``TokenService.create``).
 """
 
 from __future__ import annotations
@@ -19,7 +20,6 @@ from backend.api.schemas.tokens import (
     TokenResponse,
 )
 from backend.domain.access import Action
-from backend.domain.errors import PermissionDeniedError
 
 router = APIRouter(prefix="/api/tokens", tags=["tokens"])
 SessionPrincipal = Annotated[Principal, Depends(require(Action.TOKEN_MANAGE, Target.NONE))]
@@ -44,11 +44,13 @@ def create_token(
     body: CreateTokenRequest, principal: SessionPrincipal, container: Container
 ) -> CreatedTokenResponse:
     """Create a token; its value is in this response only."""
-    missing = [scope.value for scope in body.scopes if not principal.has_scope(scope)]
-    if missing:
-        raise PermissionDeniedError(f"a token cannot grant scopes it lacks: {', '.join(missing)}")
     created = container.token_service().create(
-        body.name, body.scopes, principal.user_id, body.expires_at, principal.actor
+        body.name,
+        body.scopes,
+        principal.user_id,
+        body.expires_at,
+        principal.actor,
+        issued_by_token=principal.token.id if principal.token else None,
     )
     return CreatedTokenResponse.from_created(created)
 

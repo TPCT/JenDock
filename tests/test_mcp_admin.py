@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -11,13 +12,16 @@ from sqlalchemy import Engine
 
 from backend.api.container import AppContainer
 from backend.api.principal import Principal
+from backend.domain.actor import Actor
 from backend.domain.enums import TokenScope
+from backend.domain.errors import PermissionDeniedError
 from backend.mcp.dispatcher import ToolDispatcher
 from backend.mcp.tools import default_registry
 from tests.api_support import FakeClock, make_container, make_settings
 from tests.test_mcp import _real_principal
 
 REGISTRY = default_registry()
+SYSTEM = Actor.system("test")
 
 
 @pytest.fixture
@@ -86,3 +90,53 @@ def test_a_token_cannot_mint_scopes_it_lacks(wired: AppContainer) -> None:
 
 def _admin(container: AppContainer) -> Principal:
     return _real_principal(container, TokenScope.ADMIN)
+
+
+def test_an_issued_token_never_outlives_or_outranks_its_issuer(wired: AppContainer) -> None:
+    owner = _admin(wired)
+    expires = wired.clock() + timedelta(hours=1)
+    made = wired.token_service().create(
+        "short", [TokenScope.READ, TokenScope.RUN], owner.user_id, expires, SYSTEM
+    )
+    short = Principal(token=wired.token_service().authenticate(made.value))
+    for args in (
+        {"name": "forever", "scopes": ["read"]},
+        {
+            "name": "later",
+            "scopes": ["read"],
+            "expires_at": (expires + timedelta(days=1)).isoformat(),
+        },
+        {"name": "wider", "scopes": ["deploy"], "expires_at": expires.isoformat()},
+    ):
+        failed, _ = _call(wired, short, "create_token", args)
+        assert failed, args
+    failed, ok = _call(
+        wired,
+        short,
+        "create_token",
+        {"name": "ok", "scopes": ["read"], "expires_at": expires.isoformat()},
+    )
+    assert failed  # create_token needs token.manage, which needs the admin scope
+    admin_made = wired.token_service().create(
+        "a", [TokenScope.ADMIN], owner.user_id, expires, SYSTEM
+    )
+    admin_short = Principal(token=wired.token_service().authenticate(admin_made.value))
+    failed, _ = _call(wired, admin_short, "create_token", {"name": "forever", "scopes": ["read"]})
+    assert failed
+    failed, ok = _call(
+        wired,
+        admin_short,
+        "create_token",
+        {"name": "ok", "scopes": ["read"], "expires_at": expires.isoformat()},
+    )
+    assert not failed, ok
+
+
+def test_a_narrow_issuer_cannot_grant_scopes_it_lacks(wired: AppContainer) -> None:
+    owner = _admin(wired)
+    expires = wired.clock() + timedelta(hours=1)
+    issuer = wired.token_service().create("i", [TokenScope.READ], owner.user_id, expires, SYSTEM)
+    with pytest.raises(PermissionDeniedError, match="scopes it lacks: deploy"):
+        wired.token_service().create(
+            "x", [TokenScope.DEPLOY], owner.user_id, expires, SYSTEM, issued_by_token=issuer.info.id
+        )
