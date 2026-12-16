@@ -30,7 +30,7 @@ from tests.github_support import (
 )
 
 URL = "/api/github/webhook"
-MAX_BODY = 1024 * 1024
+MAX_BODY = 25 * 1024 * 1024
 
 
 @pytest.fixture
@@ -138,8 +138,19 @@ def test_the_worker_being_down_answers_503(
 # --- size and format -------------------------------------------------------------------------
 
 
-def test_a_body_over_one_mebibyte_is_refused(hook: TestClient, auto: str) -> None:
-    body = b'{"pad": "' + b"x" * MAX_BODY + b'"}'
+def test_a_large_signed_push_queues_a_run(
+    hook: TestClient, hook_container: AppContainer, auto: str
+) -> None:
+    body = push_payload().ljust(3 * 1024 * 1024)
+    status, data = _post(hook, body)
+    assert (status, data["outcome"]) == (202, "queued")
+    [run] = _runs(hook_container)
+    assert data["runs"] == [run.id]
+    assert run.status is RunStatus.QUEUED
+
+
+def test_a_body_over_the_limit_is_refused(hook: TestClient, auto: str) -> None:
+    body = push_payload().ljust(MAX_BODY + 1)
     response = hook.post(URL, content=body, headers=webhook_headers(body))
     assert response.status_code == 413
 
@@ -154,8 +165,8 @@ def test_a_body_at_the_limit_is_read(hook: TestClient, auto: str) -> None:
 
 def test_chunked_bodies_are_bounded_too(hook: TestClient, auto: str) -> None:
     def chunks() -> Iterator[bytes]:
-        for _ in range(3):
-            yield b"x" * (MAX_BODY // 2)
+        yield b"x" * MAX_BODY
+        yield b"x"
 
     headers = webhook_headers(b"unused")
     assert hook.post(URL, content=chunks(), headers=headers).status_code == 413

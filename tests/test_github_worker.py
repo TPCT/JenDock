@@ -111,7 +111,7 @@ def test_verify_webhook_over_rpc(
 def test_a_large_body_fits_the_rpc_limit(
     socket_dir: Path, engine: Engine, secret_file: Path
 ) -> None:
-    body = b"x" * (1024 * 1024)
+    body = b"x" * (25 * 1024 * 1024)
     with worker(socket_dir, engine, secret_file, ScriptedHeads()) as client:
         assert client.verify_webhook(sign(body), body) is True
 

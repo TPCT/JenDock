@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from backend.domain.errors import ValidationError
 from backend.domain.values import BranchName, CommitSha, GitHubRepository
 
+MAX_BODY_BYTES = 25 * 1024 * 1024
 BRANCH_REF_PREFIX = "refs/heads/"
 ZERO_SHA = "0" * 40
 _DELIVERY_ID = re.compile(r"[A-Za-z0-9-]{8,64}")

@@ -13,13 +13,12 @@ from pydantic import BaseModel
 from backend.api.container import AppContainer
 from backend.api.deps import Container, client_ip
 from backend.domain.errors import AuthenticationError, ValidationError
-from backend.domain.github_events import is_signature_format, validate_delivery_id
+from backend.domain.github_events import MAX_BODY_BYTES, is_signature_format, validate_delivery_id
 from backend.services.rate_limit import check_webhook, record_webhook_failure
 from backend.services.webhooks import WebhookOutcome, WebhookResult
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/github", tags=["github"])
-MAX_BODY_BYTES = 1024 * 1024
 JSON_TYPE = "application/json"
 _OK_OUTCOMES = {WebhookOutcome.PONG, WebhookOutcome.DUPLICATE}
 
