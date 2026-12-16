@@ -79,6 +79,10 @@ def build_argv(binary: str, spec: BuildSpec, labels: Mapping[str, str]) -> list[
         argv += ["--target", spec.target]
     if spec.memory:
         argv += ["--memory", spec.memory]
+    if spec.cpus is not None:
+        argv += ["--cpu-period", "100000", "--cpu-quota", str(int(float(spec.cpus) * 100000))]
+    if spec.cpu_shares is not None:
+        argv += ["--cpu-shares", str(spec.cpu_shares)]
     if spec.network:
         argv += ["--network", spec.network]
     for name in spec.build_args:

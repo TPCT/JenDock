@@ -79,6 +79,7 @@ def test_execution_defaults() -> None:
         "2",
         "2g",
     )
+    assert (settings.build_cpus, settings.build_cpu_shares) == ("2", 128)
     assert settings.workspace_host_dir is None
 
 
@@ -98,6 +99,10 @@ def test_execution_settings_from_environment(monkeypatch: pytest.MonkeyPatch) ->
     [
         {"container_memory": "lots"},
         {"build_memory": "0"},
+        {"build_cpus": "many"},
+        {"build_cpus": "0"},
+        {"build_cpu_shares": 1},
+        {"build_cpu_shares": 262145},
         {"container_cpus": "-1"},
         {"container_cpus": "many"},
         {"max_concurrent_runs": 0},

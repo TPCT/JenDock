@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     container_memory: str = "2g"
     container_cpus: str = "2"
     build_memory: str = "2g"
+    build_cpus: str = "2"
+    build_cpu_shares: int = Field(default=128, ge=2, le=262144)
     # Docker network for image builds (RUN steps). Unset uses the daemon default; set it
     # when that network has no egress or DNS (an isolated daemon with a build network).
     build_network: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
@@ -138,7 +140,7 @@ class Settings(BaseSettings):
         """The container memory maximum uses Docker syntax."""
         return cls._check_memory(value)
 
-    @field_validator("container_cpus", "managed_max_cpus")
+    @field_validator("container_cpus", "build_cpus", "managed_max_cpus")
     @classmethod
     def _check_cpus(cls, value: str) -> str:
         """CPU limits are positive decimal numbers."""

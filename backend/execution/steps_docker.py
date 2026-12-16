@@ -88,6 +88,8 @@ class DockerBuildStep(Step):
             },
             memory=limited_memory(None, ctx.run.config.build_memory),
             network=ctx.run.config.build_network,
+            cpus=ctx.run.config.build_cpus,
+            cpu_shares=ctx.run.config.build_cpu_shares,
         )
         ctx.line(f"building {tag}")
         result = ctx.run.runtime.build_image(

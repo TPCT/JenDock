@@ -40,6 +40,8 @@ class BuildSpec:
     labels: Mapping[str, str] = field(default_factory=dict)
     memory: str | None = None
     network: str | None = None
+    cpus: str | None = None
+    cpu_shares: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
