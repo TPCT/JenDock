@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import Engine
 
 from backend.adapters.workspace import WorkspaceManager
+from backend.config import Settings
 from backend.domain.enums import RunStatus
 from backend.execution.config import ExecutionConfig
 from backend.services.environments import EnvironmentService, EnvironmentUpdate
@@ -195,10 +196,20 @@ def test_pipeline_limits_may_not_exceed_the_configured_maxima(
 def test_limits_follow_configuration(
     tmp_path: Path, engine: Engine, cipher: SecretCipher, project: str
 ) -> None:
-    config = ExecutionConfig(container_memory="256m", container_cpus=0.5, build_memory="1g")
+    config = ExecutionConfig.from_settings(
+        Settings(
+            container_memory="256m",
+            container_cpus="0.5",
+            build_memory="1g",
+            build_cpus="1.5",
+            build_cpu_shares=256,
+        )
+    )
     local = make_harness(tmp_path, engine, cipher, project, config=config)
     local.run(pipeline(stage("B", BUILD), agent="agent none"))
     assert local.runtime.builds[0].memory == "1g"
+    assert local.runtime.builds[0].cpus == "1.5"
+    assert local.runtime.builds[0].cpu_shares == 256
     local.run(pipeline(stage("S", "sh 'x'")))
     spec = local.runtime.runs[0]
     assert (spec.memory, spec.cpus) == ("256m", 0.5)

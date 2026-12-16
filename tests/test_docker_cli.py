@@ -233,3 +233,18 @@ def test_build_uses_the_configured_build_network() -> None:
     assert argv[argv.index("--network") + 1] == "builds"
     assert argv[-2:] == ["--", "/w"]
     assert "--network" not in build_argv("docker", BuildSpec(Path("/w"), Path("/w/D"), "t"), {})
+
+
+def test_build_uses_configured_cpu_limits() -> None:
+    spec = BuildSpec(Path("/w"), Path("/w/D"), "t", cpus="1.5", cpu_shares=256)
+    argv = build_argv("docker", spec, {})
+    assert argv[argv.index("--cpu-period") + 1] == "100000"
+    assert argv[argv.index("--cpu-quota") + 1] == "150000"
+    assert argv[argv.index("--cpu-shares") + 1] == "256"
+
+
+def test_build_omits_unset_cpu_limits() -> None:
+    argv = build_argv("docker", BuildSpec(Path("/w"), Path("/w/D"), "t"), {})
+    assert "--cpu-period" not in argv
+    assert "--cpu-quota" not in argv
+    assert "--cpu-shares" not in argv

@@ -113,7 +113,7 @@ win under contention) and `--entrypoint sh -c <script>`.
 - **Limits**: `-e NAME=value`, `--memory` and `--cpus` from the allowlisted args. The defaults
   and the maxima are `JENDOCK_CONTAINER_MEMORY` (2g) and `JENDOCK_CONTAINER_CPUS` (2); a
   pipeline may lower them but a larger value fails the step ("exceeds the configured maximum").
-  Builds use `--memory JENDOCK_BUILD_MEMORY` (2g).
+  Image builds default to 2g of memory, 2 CPUs and 128 CPU shares.
 
 ## Secrets and the Docker client
 
@@ -191,6 +191,8 @@ label and every workspace directory removed, then are marked `interrupted` with 
 | `JENDOCK_MAX_CONCURRENT_RUNS` | `1` | runs executing at once |
 | `JENDOCK_PARALLEL_WORKERS` | `2` | threads per `parallel` group |
 | `JENDOCK_CONTAINER_MEMORY` / `_CPUS` | `2g` / `2` | step container default and maximum |
+| `JENDOCK_BUILD_CPUS` | `2` | CPU ceiling for builds via `--cpu-period 100000` and `--cpu-quota` |
+| `JENDOCK_BUILD_CPU_SHARES` | `128` | Relative CPU weight under contention via `--cpu-shares` (2..262144) |
 | `JENDOCK_BUILD_MEMORY` | `2g` | `docker build --memory` |
 | `JENDOCK_STEP_TIMEOUT_SECONDS` | `3600` | default limit of a container step |
 | `JENDOCK_WORKSPACE_MAX_BYTES` | 2 GiB | workspace bound |

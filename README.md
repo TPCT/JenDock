@@ -177,6 +177,8 @@ the important ones as plain variables in `.env` (see `deployment/env.production.
 | `MAX_CONCURRENT_RUNS` | `JENDOCK_MAX_CONCURRENT_RUNS` | Runs executing at once (default 1) |
 | `BACKUP_ENABLED`, `BACKUP_KEEP`, `BACKUP_HOUR_UTC` | `JENDOCK_BACKUP_*` | Scheduled backups (off by default) |
 | `GITHUB_STATUS_ENABLED` | `JENDOCK_GITHUB_STATUS_ENABLED` | Report commit status to GitHub |
+| `BUILD_CPUS` | `JENDOCK_BUILD_CPUS` | CPU ceiling for image builds (default `2`) |
+| `BUILD_CPU_SHARES` | `JENDOCK_BUILD_CPU_SHARES` | Relative CPU weight for image builds under contention (2..262144, default `128`) |
 | | `JENDOCK_BUILD_MEMORY` | Memory ceiling for image builds (default `2g`) |
 | | `JENDOCK_IMAGE_RETENTION` | Older images kept per image besides the deployed ones (default 0) |
 | | `JENDOCK_AUTO_STOP_INTERVAL` | Seconds between auto-stop checks (default 300) |
