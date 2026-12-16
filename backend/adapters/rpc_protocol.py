@@ -24,9 +24,10 @@ from backend.domain.errors import (
     ValidationError,
     WorkerError,
 )
+from backend.domain.github_events import MAX_BODY_BYTES
 
-# 2 MiB: a GitHub webhook body of up to 1 MiB travels base64-encoded (4/3 of its size).
-MAX_MESSAGE_BYTES = 2 * 1024 * 1024
+# Base64 uses four bytes per three-byte group. Allow 64 KiB for the JSON envelope.
+MAX_MESSAGE_BYTES = ((MAX_BODY_BYTES + 2) // 3) * 4 + 64 * 1024
 MAX_ID_LENGTH = 64
 
 
